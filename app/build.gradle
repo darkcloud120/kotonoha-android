@@ -6,8 +6,8 @@ android {
         applicationId 'tw.kotonoha.mobile'
         minSdk 28
         targetSdk 34
-        versionCode 15
-        versionName '1.0.0-rc5'
+        versionCode 16
+        versionName '1.2.0-rc.1'
     }
     // Optional fixed signing key supplied only through the private build environment.
     if (System.getenv('KOTO_KEYSTORE')) {

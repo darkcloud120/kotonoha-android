@@ -15,21 +15,16 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.view.ViewGroup;
-import android.view.Gravity;
 import android.widget.FrameLayout;
-import android.widget.PopupMenu;
-import android.graphics.drawable.GradientDrawable;
 import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
-import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.util.List;
 
 public final class MainActivity extends Activity {
@@ -106,7 +101,6 @@ public final class MainActivity extends Activity {
         web.loadUrl(SITE);
         if(!granted()) new android.app.AlertDialog.Builder(this).setTitle("啟用音樂同步").setMessage("授予通知存取權限，才能讀取 YouTube Music 的播放資訊。也可稍後從右上角選單授權。").setPositiveButton("授權",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).setNegativeButton("稍後",null).show();
     }
-    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private void showMenu(){
         String[] choices={granted()?"同步權限：已授權":"授權同步","開啟 YouTube Music","重新整理歌詞網站","同步狀態"};
         new android.app.AlertDialog.Builder(this).setTitle("手機同步").setItems(choices,(d,i)->{switch(i){
@@ -118,15 +112,15 @@ public final class MainActivity extends Activity {
     }
     private void decorate() {
         web.evaluateJavascript("(()=>{if(location.origin!=="+JSONObject.quote("https://"+HOST)+"||!['/kotonoha/','/kotonoha/index.html','/kotonoha'].includes(location.pathname))return;"
-            +"document.documentElement.dataset.androidSeek='1';const b=document.getElementById('native-menu');if(b)b.hidden=false;const h=document.querySelector('aside>.panel h2');if(h)h.textContent='手機自動同步';const brand=document.querySelector('.brand small');if(brand)brand.textContent='KOTONOHA / Android 1.0 RC5';})()",null);
+            +"document.documentElement.dataset.androidSeek='1';const b=document.getElementById('native-menu');if(b)b.hidden=false;const h=document.querySelector('aside>.panel h2');if(h)h.textContent='手機自動同步';document.documentElement.dataset.androidVersion='1.2.0-rc.1';})()",null);
     }
     private boolean seekMusic(String raw){
         if(!granted()||raw==null||raw.length()>2500)return false;
         try{JSONObject req=new JSONObject(raw);MediaSessionManager manager=getSystemService(MediaSessionManager.class);
             MediaController c=choose(manager.getActiveSessions(new ComponentName(this,MediaAccessService.class)));if(c==null)return false;
             MediaMetadata m=c.getMetadata();PlaybackState state=c.getPlaybackState();if(m==null||state==null)return false;
-            String title=str(m,MediaMetadata.METADATA_KEY_TITLE);if(title.isEmpty())title=str(m,MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-            String artist=str(m,MediaMetadata.METADATA_KEY_ARTIST);if(artist.isEmpty())artist=str(m,MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);if(artist.isEmpty())artist=str(m,MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+            String title = songTitle(m);
+            String artist = songArtist(m);
             if(!title.equals(req.optString("title"))||!artist.equals(req.optString("artist"))||!str(m,MediaMetadata.METADATA_KEY_MEDIA_ID).equals(req.optString("videoId")))return false;
             String action=req.optString("action","seek");long actions=state.getActions();
             if("play".equals(action)){if((actions&(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PLAY_PAUSE))==0)return false;c.getTransportControls().play();return true;}
@@ -146,6 +140,21 @@ public final class MainActivity extends Activity {
         return getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,MediaAccessService.class));
     }
     private static String str(MediaMetadata m,String key) {String s=m.getString(key); return s==null?"":s.trim();}
+    // Use the exact same bounded metadata for display and transport checks.
+    private static String field(MediaMetadata m, String... names) {
+        for (String name : names) {
+            String value = str(m, name);
+            if (!value.isEmpty()) return value.substring(0, Math.min(value.length(), 500));
+        }
+        return "";
+    }
+    private static String songTitle(MediaMetadata m) {
+        return field(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+    }
+    private static String songArtist(MediaMetadata m) {
+        return field(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,
+                MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+    }
     private static boolean playing(PlaybackState s) {return s!=null && s.getState()==PlaybackState.STATE_PLAYING;}
     private MediaController choose(List<MediaController> list) {
         MediaController fallback=null;
@@ -165,13 +174,9 @@ public final class MainActivity extends Activity {
             if(c==null){status.setText("等待 YouTube Music 播放歌曲…");return;}
             MediaMetadata m=c.getMetadata(); PlaybackState s=c.getPlaybackState();
             if(m==null||s==null)return;
-            String title=str(m,MediaMetadata.METADATA_KEY_TITLE);
-            if(title.isEmpty())title=str(m,MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-            String artist=str(m,MediaMetadata.METADATA_KEY_ARTIST);
-            if(artist.isEmpty())artist=str(m,MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
-            if(artist.isEmpty())artist=str(m,MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+            String title = songTitle(m);
+            String artist = songArtist(m);
             if(title.isEmpty()){status.setText("YT Music 尚未提供歌名");return;}
-            title=title.substring(0,Math.min(500,title.length()));artist=artist.substring(0,Math.min(500,artist.length()));
             long duration=Math.max(0,m.getLong(MediaMetadata.METADATA_KEY_DURATION));
             long raw=s.getPosition(); boolean isPlaying=playing(s);
             double speed=s.getPlaybackSpeed(); if(!Double.isFinite(speed)||speed<=0)speed=1;
@@ -181,6 +186,12 @@ public final class MainActivity extends Activity {
             status.setText((isPlaying?"播放中 · ":"暫停 / 等待 · ")+title+(raw<0?"（系統未提供進度）":""));
             if(!ready||!trusted(web.getUrl()))return;
             JSONObject payload=new JSONObject();payload.put("source","android");payload.put("title",title);payload.put("artist",artist);
+            // Only supply alternate title metadata for the current Music session.
+            // Never replace title, artist or the original media ID for transport.
+            String alternate = field(m, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            if (!alternate.isEmpty() && !alternate.equals(title)) {
+                payload.put("titleHints", new JSONArray().put(alternate));
+            }
             payload.put("videoId",str(m,MediaMetadata.METADATA_KEY_MEDIA_ID));
             payload.put("position",position/1000.0);payload.put("duration",duration/1000.0);
             payload.put("playing",isPlaying && raw>=0);payload.put("speed",speed);

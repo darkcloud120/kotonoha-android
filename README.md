@@ -1,8 +1,9 @@
-# Android 1.0 RC5
-先更新 GitHub Pages 網站到 RC5，再更新 Android 專案。
-將 app/ 完整拖曳覆蓋至 kotonoha-android Repo；另確認根目錄 .github/workflows/build.yml 內容為本 ZIP 版本（網頁上傳可能略過隱藏資料夾，請手動覆蓋）。保留原有簽章 Secrets。
-如只想替換檔案，更新 app/build.gradle 與 app/src/main/java/tw/kotonoha/mobile/MainActivity.java 即可（前提為完整 RC1 原始碼已存在），並採用新版 workflow。
-新版不建立任何原生工具列或浮動按鈕，網站標題列 ⋮ 會在 Android 中顯示。可存取同步權限、開啟 YT Music、重新整理、診斷。點歌詞跳轉透過 Android MediaController ACTION_SEEK_TO，需 YT Music 支援。
-重新 Run workflow（main），Verify APK version 應顯示 1.0.0-rc5；下載對應 APK，先備份本機資料。若簽章不同，勿直接卸載舊版，先備份。此版本尚未編譯/真機測試。
+# Kotonoha Android 1.2.0-rc.1
 
-RC5 新增播放／暫停與時間軸控制；僅在 YT Music 提供對應 MediaSession 操作時啟用。
+本目錄是可選原生專案。保留 tw.kotonoha.mobile、原簽章設定、GitHub Actions 手動建置流程、MediaSession 權限與正式網站信任限制。來源是 4bf97df 的原生專案，省略不參與 Android 建置的根目錄 v0.6 網頁殘檔。無須刪除既有遠端檔案。
+
+本次調整 MainActivity.java 和 app/build.gradle。versionCode 16。手機同時有一般歌名和不同顯示歌名時，提供 titleHints。控制端和回報端使用相同的文字長度處理。沒有新增通知讀取範圍，仍只支援 YouTube Music。
+
+通過本機 Java 17 目標編譯、D8、資源編譯與連結、未簽章 APK 封裝驗證。沒有執行遠端 workflow，沒有用真實簽章、實機或正式帳號。兩項既有系統列顏色設定出現 API 35 棄用警告。
+
+目前殼仍指向既有 Pages。即使編譯原生殼，也不會把本機候選網頁自動載入 App。若日後測試，請使用隔離裝置或測試用殼，保留既有裝置本機資料與原簽章。請勿為了測試先卸載。
